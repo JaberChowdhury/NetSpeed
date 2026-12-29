@@ -62,9 +62,11 @@ class MainActivity:ComponentActivity(){
  var downUp by remember{mutableStateOf(prefs.downUp)}
  var boot by remember{mutableStateOf(prefs.startBoot)}
  var showGrid by remember{mutableStateOf(false)}
+ val updater=rememberUpdater()
  if(showGrid){UsageGridScreen(bits){showGrid=false};return}
  fun sync(){SpeedService.sync(ctx)}
- Scaffold(topBar={LargeTopAppBar(title={Text("NetSpeed Indicator")},
+ Scaffold(floatingActionButton={UpdatePill(updater)},
+  topBar={LargeTopAppBar(title={Text("NetSpeed Indicator")},
    colors=TopAppBarDefaults.largeTopAppBarColors(
     containerColor=MaterialTheme.colorScheme.surfaceContainer))}){pad->
   LazyColumn(Modifier.padding(pad).fillMaxSize(),
@@ -112,6 +114,8 @@ class MainActivity:ComponentActivity(){
    item{SeedCard(prefs,mode,onMode){onSeed(it)}}
    item{Section("Tools")}
    item{ToolsCard(prefs,bits)}
+   item{Section("Updates")}
+   item{UpdateCard(updater)}
    item{Section("General Options")}
    item{Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){Column{
      SwitchRow("Start on boot",
