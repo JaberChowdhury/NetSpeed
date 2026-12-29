@@ -97,7 +97,7 @@ class MainActivity:ComponentActivity(){
       modifier=Modifier.fillMaxWidth().selectable(false){ctx.startActivity(Intent(
        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
        Uri.parse("package:${ctx.packageName}")))} )}}}}
-  }}}
+  }}
 @Composable fun Section(t:String){Text(t,style=MaterialTheme.typography.titleSmall,
  color=MaterialTheme.colorScheme.primary,modifier=Modifier.padding(start=8.dp,top=8.dp))}
 @Composable fun SwitchRow(title:String,sub:String,value:Boolean,onChange:(Boolean)->Unit){
