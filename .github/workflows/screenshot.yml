@@ -17,10 +17,16 @@ jobs:
           mkdir -p app/src/main/jniLibs/x86_64
           cp rust-core/target/x86_64-linux-android/release/libnetspeed_core.so app/src/main/jniLibs/x86_64/
           ./gradlew assembleDebug --no-daemon -PemuAbi=x86_64
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Emulator screenshot
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
+          target: google_apis
           arch: x86_64
           disable-animations: true
           script: |
