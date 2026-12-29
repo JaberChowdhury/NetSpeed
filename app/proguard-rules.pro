@@ -1,0 +1,1 @@
+-keep class com.jaber.netspeed.RustCore { native <methods>; }
