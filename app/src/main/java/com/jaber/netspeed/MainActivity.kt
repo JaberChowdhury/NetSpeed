@@ -348,7 +348,7 @@ class MainActivity:ComponentActivity(){
          style=MaterialTheme.typography.labelMedium,maxLines=1)
         Text(r.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE")),
          style=MaterialTheme.typography.labelSmall,
-         color=MaterialTheme.colorScheme.onSurfaceVariant)}}}}}}}
+         color=MaterialTheme.colorScheme.onSurfaceVariant)}}}}}}}}
 @Composable fun ToolsCard(prefs:Prefs,bits:Boolean){
  val ctx=LocalContext.current
  var output by remember{mutableStateOf("")}
