@@ -8,6 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 21}
       - uses: dtolnay/rust-toolchain@stable
@@ -33,5 +34,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: apk, path: "NetSpeed-*.apk"}
       - if: startsWith(github.ref, 'refs/tags/')
+        run: python3 scripts/changelog.py --notes ${{ github.ref_name }} > notes.md && cat notes.md
+      - if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
-        with: {files: "NetSpeed-*.apk", generate_release_notes: true}
+        with: {files: "NetSpeed-*.apk", body_path: notes.md}

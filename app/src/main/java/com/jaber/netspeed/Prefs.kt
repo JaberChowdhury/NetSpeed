@@ -2,6 +2,7 @@ package com.jaber.netspeed
 import android.content.Context
 enum class IconSpeed{TOTAL,DOWN,UP}
 enum class NotifFormat{STACKED,INLINE}
+enum class NotifPosition{TOP,NORMAL,LOW,BOTTOM}
 class Prefs(c:Context){
  private val p=c.getSharedPreferences("netspeed",Context.MODE_PRIVATE)
  var enabled get()=p.getBoolean("enabled",true);set(v)=p.edit().putBoolean("enabled",v).apply()
@@ -12,6 +13,7 @@ class Prefs(c:Context){
  var downUp get()=p.getBoolean("downUp",true);set(v)=p.edit().putBoolean("downUp",v).apply()
  var compact get()=p.getBoolean("compact",true);set(v)=p.edit().putBoolean("compact",v).apply()
  var format get()=NotifFormat.valueOf(p.getString("format","STACKED")!!);set(v)=p.edit().putString("format",v.name).apply()
+ var position get()=NotifPosition.valueOf(p.getString("position","LOW")!!);set(v)=p.edit().putString("position",v.name).apply()
  var capGb get()=p.getFloat("capGb",0f);set(v)=p.edit().putFloat("capGb",v).apply()
  var capAlerted get()=p.getString("capAlerted","");set(v)=p.edit().putString("capAlerted",v).apply()
  // seed stored as unsigned ARGB. v0.1.0 stored Compose Color.value (packed,

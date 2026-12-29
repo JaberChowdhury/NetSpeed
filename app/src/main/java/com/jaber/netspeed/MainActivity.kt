@@ -51,6 +51,7 @@ class MainActivity:ComponentActivity(){
  var icon by remember{mutableStateOf(prefs.iconSpeed)}
  var bits by remember{mutableStateOf(prefs.bits)}
  var format by remember{mutableStateOf(prefs.format)}
+ var position by remember{mutableStateOf(prefs.position)}
  var compact by remember{mutableStateOf(prefs.compact)}
  var dailyData by remember{mutableStateOf(prefs.dailyData)}
  var dailyWifi by remember{mutableStateOf(prefs.dailyWifi)}
@@ -72,6 +73,12 @@ class MainActivity:ComponentActivity(){
    item{ChoiceCard("Notification format",format,
      listOf(NotifFormat.STACKED to "Stacked\n3.20\nkB/s",
       NotifFormat.INLINE to "Inline\n3.20 kB/s")){format=it;prefs.format=it;sync()}}
+   item{ChoiceCard("Notification position",position,
+     listOf(NotifPosition.TOP to "Top — highest in the shade (may peek once)",
+      NotifPosition.NORMAL to "Normal",
+      NotifPosition.LOW to "Low — quiet, below normal notifications",
+      NotifPosition.BOTTOM to "Bottom — minimised, collapsed at the end")){
+      position=it;prefs.position=it;sync()}}
    item{FontCard(prefs){sync()}}
    item{ChoiceCard("Speed units",bits,
      listOf(false to "Bytes per second",true to "Bits per second")){

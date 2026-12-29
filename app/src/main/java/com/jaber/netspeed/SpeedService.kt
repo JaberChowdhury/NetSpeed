@@ -17,12 +17,23 @@ class SpeedService:Service(){
  private var pRx=0L;private var pTx=0L;private var pT=0L;private var pMob=-1L;private var pWifi=-1L
  override fun onBind(i:Intent?)=null
  override fun onCreate(){super.onCreate();prefs=Prefs(this)
-  val nm=getSystemService(NotificationManager::class.java)
-  nm.createNotificationChannel(NotificationChannel("speed","NetSpeed",NotificationManager.IMPORTANCE_LOW)
-   .apply{setShowBadge(false)})
+  channel()
   Session.reset();startForeground(1,build(0,0));tick()}
  override fun onStartCommand(i:Intent?,f:Int,id:Int)=START_STICKY
  override fun onDestroy(){h.removeCallbacksAndMessages(null);super.onDestroy()}
+ // Android orders the shade by channel importance; importance is immutable
+ // per channel, so each position gets its own channel id.
+ private fun channel():String{
+  val(pos,imp)=when(prefs.position){
+   NotifPosition.TOP->"top" to NotificationManager.IMPORTANCE_HIGH
+   NotifPosition.NORMAL->"normal" to NotificationManager.IMPORTANCE_DEFAULT
+   NotifPosition.LOW->"low" to NotificationManager.IMPORTANCE_LOW
+   NotifPosition.BOTTOM->"bottom" to NotificationManager.IMPORTANCE_MIN}
+  val id="speed-$pos"
+  getSystemService(NotificationManager::class.java).createNotificationChannel(
+   NotificationChannel(id,"NetSpeed (${pos})",imp).apply{setShowBadge(false)
+    if(imp>=NotificationManager.IMPORTANCE_DEFAULT){enableVibration(false);setSound(null,null)}})
+  return id}
  private fun wifi():Pair<Long,Long>{ // rx,tx summed over wlan interfaces
   var rx=0L;var tx=0L;runCatching{File("/proc/net/dev").forEachLine{l->
    val t=l.trim();if(t.startsWith("wlan")){val p=t.substringAfter(':').trim().split(Regex("\\s+"))
@@ -48,7 +59,7 @@ class SpeedService:Service(){
    .sumOf{it.mobile+it.wifi}
   if(used>=cap*1024*1024*1024){prefs.capAlerted=month
    getSystemService(NotificationManager::class.java).notify(2,
-    NotificationCompat.Builder(this,"speed").setSmallIcon(android.R.drawable.stat_sys_warning)
+    NotificationCompat.Builder(this,channel()).setSmallIcon(android.R.drawable.stat_sys_warning)
      .setContentTitle("Data cap reached")
      .setContentText("Used ${RustCore.formatUsage(used,prefs.bits)} of $cap GB this month")
      .setAutoCancel(true).build())}}
@@ -84,11 +95,14 @@ class SpeedService:Service(){
   if(prefs.dailyData)lines+="Daily data: ${RustCore.formatUsage(prefs.daily("mobile",TrafficStats.getMobileRxBytes()+TrafficStats.getMobileTxBytes()),prefs.bits)}"
   if(prefs.dailyWifi){val(wr,wt)=wifi();lines+="Daily Wi-Fi: ${RustCore.formatUsage(prefs.daily("wifi",wr+wt),prefs.bits)}"}
   val title=if(stacked)iconText.replace('\n',' ') else iconText
-  val b=NotificationCompat.Builder(this,"speed")
+  val b=NotificationCompat.Builder(this,channel())
    .setSmallIcon(iconBitmap(iconText)).setContentTitle(title)
    .setContentText(lines.firstOrNull()?:"NetSpeed Indicator")
    .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
-   .setPriority(NotificationCompat.PRIORITY_LOW)
+   .setPriority(when(prefs.position){NotifPosition.TOP->NotificationCompat.PRIORITY_HIGH
+     NotifPosition.NORMAL->NotificationCompat.PRIORITY_DEFAULT
+     NotifPosition.LOW->NotificationCompat.PRIORITY_LOW
+     else->NotificationCompat.PRIORITY_MIN})
    .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE))
   b.setCustomContentView(remote(title,lines.firstOrNull()?:"NetSpeed Indicator"))
    .setStyle(NotificationCompat.DecoratedCustomViewStyle())
