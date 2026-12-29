@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.3 — 2026-12-29
+
+### Fixes
+
+- Fix hue rotation visibility, add per-day Wi-Fi/mobile usage page
+
 ## v0.1.2 — 2026-12-29
 
 ### Features
