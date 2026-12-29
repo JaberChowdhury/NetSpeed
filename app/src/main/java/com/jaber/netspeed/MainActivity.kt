@@ -39,7 +39,7 @@ class MainActivity:ComponentActivity(){
   else if(Build.VERSION.SDK_INT>=31){
    if(dark)dynamicDarkColorScheme(ctx)else dynamicLightColorScheme(ctx)}
   else if(dark)darkColorScheme()else lightColorScheme()
- MaterialTheme(colorScheme=scheme){SettingsScreen{seed=it}}
+ MaterialTheme(colorScheme=scheme){SettingsScreen{seed=it}}}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun SettingsScreen(onSeed:(Long)->Unit){
  val ctx=LocalContext.current;val prefs=remember{Prefs(ctx)}

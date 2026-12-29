@@ -6,6 +6,7 @@ import android.graphics.drawable.Icon
 import android.net.TrafficStats
 import android.os.*
 import androidx.core.app.NotificationCompat
+import androidx.core.graphics.drawable.IconCompat
 import java.io.File
 
 class SpeedService:Service(){
@@ -48,7 +49,7 @@ class SpeedService:Service(){
      .setContentTitle("Data cap reached")
      .setContentText("Used ${RustCore.formatUsage(used,prefs.bits)} of $cap GB this month")
      .setAutoCancel(true).build())}}
- private fun iconBitmap(text:String):Icon{
+ private fun iconBitmap(text:String):IconCompat{
   val stacked=text.contains('\n');val bmp=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
   val cv=Canvas(bmp);val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE
    textAlign=Paint.Align.CENTER;typeface=Typeface.DEFAULT_BOLD}
@@ -57,7 +58,7 @@ class SpeedService:Service(){
    paint.textSize=30f;cv.drawText(unit,48f,82f,paint)
   }else{paint.textSize=if(text.length>8)24f else 30f
    cv.drawText(text,48f,60f,paint)}
-  return Icon.createWithBitmap(bmp)}
+  return IconCompat.createWithBitmap(bmp)}
  private fun build(down:Long,up:Long):Notification{
   val stacked=prefs.format==NotifFormat.STACKED
   val iconBps=when(prefs.iconSpeed){IconSpeed.TOTAL->down+up;IconSpeed.DOWN->down;IconSpeed.UP->up}
