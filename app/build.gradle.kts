@@ -1,6 +1,6 @@
 plugins{id("com.android.application");id("org.jetbrains.kotlin.android");id("org.jetbrains.kotlin.plugin.compose")}
 android{namespace="com.jaber.netspeed";compileSdk=35
- defaultConfig{applicationId="com.jaber.netspeed";minSdk=26;targetSdk=35;versionCode=3;versionName="0.1.2"
+ defaultConfig{applicationId="com.jaber.netspeed";minSdk=26;targetSdk=35;versionCode=4;versionName="0.1.3"
   ndk{abiFilters+="arm64-v8a"}}
  signingConfigs{create("release"){
    storeFile=file(System.getenv("KEYSTORE_PATH")?:"release.keystore")

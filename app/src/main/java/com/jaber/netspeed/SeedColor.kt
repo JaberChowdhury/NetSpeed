@@ -23,8 +23,8 @@ object SeedColor{
   fun p(t:Float)=tone(h,ps,t)
   fun sec(t:Float)=tone(h,ps*0.35f,t)
   fun ter(t:Float)=tone((h+60)%360,ps*0.6f,t)
-  fun n(t:Float)=tone(h,0.08f,t)
-  fun nv(t:Float)=tone(h,0.16f,t)
+  fun n(t:Float)=tone(h,0.22f,t)
+  fun nv(t:Float)=tone(h,0.34f,t)
   return if(!dark)lightColorScheme(
    primary=p(40f),onPrimary=p(100f),primaryContainer=p(90f),onPrimaryContainer=p(10f),
    secondary=sec(40f),onSecondary=sec(100f),secondaryContainer=sec(90f),onSecondaryContainer=sec(10f),

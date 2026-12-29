@@ -95,6 +95,8 @@ class MainActivity:ComponentActivity(){
       dailyWifi=it;prefs.dailyWifi=it;sync()}}}}
    item{Section("Usage History")}
    item{HistoryCard(bits)}
+   item{Section("Daily Usage")}
+   item{DailyUsageCard(bits)}
    item{Section("Theme Color")}
    item{SeedCard(prefs,mode,onMode){onSeed(it)}}
    item{Section("Tools")}
@@ -178,7 +180,11 @@ class MainActivity:ComponentActivity(){
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun SeedCard(prefs:Prefs,mode:String,onMode:(String)->Unit,onSeed:(Long)->Unit){
  var seed by remember{mutableLongStateOf(prefs.seed)}
- var hue by remember{mutableFloatStateOf(262f)}
+ var hue by remember{mutableFloatStateOf(
+   if(prefs.seed!=0L){val a=Color(prefs.seed);val mx=maxOf(a.red,a.green,a.blue)
+    val mn=minOf(a.red,a.green,a.blue);val d=mx-mn
+    if(d==0f)262f else {val h=60*when(mx){a.red->((a.green-a.blue)/d)%6
+     a.green->(a.blue-a.red)/d+2;else->(a.red-a.green)/d+4};(h+360)%360}} else 262f)}
  Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){Column(Modifier.padding(16.dp)){
   Text("Seed color",style=MaterialTheme.typography.titleMedium)
   Text("Generate a full Material theme from one color, or use your wallpaper colors.",
@@ -204,10 +210,65 @@ class MainActivity:ComponentActivity(){
    AssistChip(onClick={seed=0;prefs.seed=0;onSeed(0)},label={Text("Wallpaper")})}
   Spacer(Modifier.height(8.dp))
   Text("Custom hue  ${hue.toInt()}°",style=MaterialTheme.typography.labelMedium)
-  Slider(hue,{hue=it;val c=Color.hsl(it,0.55f,0.45f);seed=c.toArgb().toLong() and 0xFFFFFFFFL;prefs.seed=seed;onSeed(seed)},
-   valueRange=0f..360f)
+  // rainbow track preview + live scheme swatches so rotation is visible instantly
+  Box(Modifier.fillMaxWidth().height(14.dp).clip(MaterialTheme.shapes.small).background(
+   androidx.compose.ui.graphics.Brush.horizontalGradient(
+    (0..12).map{Color.hsl(it*30f,0.65f,0.5f)})))
+  Slider(hue,{hue=it;val c=Color.hsl(it,0.65f,0.45f)
+    seed=c.toArgb().toLong() and 0xFFFFFFFFL;onSeed(seed)},
+   valueRange=0f..360f,onValueChangeFinished={prefs.seed=seed})
+  Row(Modifier.fillMaxWidth().height(36.dp).clip(MaterialTheme.shapes.small)){
+   listOf(MaterialTheme.colorScheme.primary,MaterialTheme.colorScheme.secondary,
+    MaterialTheme.colorScheme.tertiary,MaterialTheme.colorScheme.primaryContainer,
+    MaterialTheme.colorScheme.surfaceContainerHigh).forEach{c->
+    Box(Modifier.weight(1f).fillMaxHeight().background(c))}}
  }}}
 
+@Composable fun DailyUsageCard(bits:Boolean){
+ val ctx=LocalContext.current
+ var access by remember{mutableStateOf(Tools.hasUsageAccess(ctx))}
+ var rows by remember{mutableStateOf<List<Tools.DayUsage>>(emptyList())}
+ var loading by remember{mutableStateOf(false)}
+ val scope=rememberCoroutineScope()
+ fun load(){loading=true;scope.launch(kotlinx.coroutines.Dispatchers.IO){
+  val r=if(Tools.hasUsageAccess(ctx))Tools.dailyUsage(ctx) else emptyList()
+  kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main){
+   rows=r;access=Tools.hasUsageAccess(ctx);loading=false}}}
+ LaunchedEffect(Unit){load()}
+ Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){Column(Modifier.padding(16.dp),
+  verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+   verticalAlignment=Alignment.CenterVertically){
+   Text("Wi-Fi / mobile per day",style=MaterialTheme.typography.titleMedium)
+   TextButton(onClick={load()},enabled=!loading){Text(if(loading)"Loading…" else "Refresh")}}
+  if(!access){
+   Text("Needs usage access to read accurate system totals.",
+    style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Button(onClick={runCatching{ctx.startActivity(Intent(
+     Settings.ACTION_USAGE_ACCESS_SETTINGS,Uri.parse("package:${ctx.packageName}")))}
+     .onFailure{ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){
+    Text("Grant usage access")}}
+  else if(rows.isEmpty()&&!loading)Text("No usage recorded yet.",
+   style=MaterialTheme.typography.bodySmall)
+  val maxV=(rows.maxOfOrNull{it.wifi+it.mobile}?:0).coerceAtLeast(1)
+  rows.forEach{r->
+   Column{
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+     Text(r.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")),
+      style=MaterialTheme.typography.bodyMedium)
+     Text(RustCore.formatUsage(r.wifi+r.mobile,bits),
+      style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)}
+    Row(Modifier.fillMaxWidth().height(8.dp).clip(MaterialTheme.shapes.small)
+      .background(MaterialTheme.colorScheme.surfaceContainerHigh)){
+     if(r.wifi>0)Box(Modifier.fillMaxHeight()
+      .weight((r.wifi.toFloat()/maxV).coerceAtLeast(0.01f))
+      .background(MaterialTheme.colorScheme.primary))
+     if(r.mobile>0)Box(Modifier.fillMaxHeight()
+      .weight((r.mobile.toFloat()/maxV).coerceAtLeast(0.01f))
+      .background(MaterialTheme.colorScheme.tertiary))
+     Box(Modifier.weight((1f-(r.wifi+r.mobile).toFloat()/maxV).coerceAtLeast(0.01f)))}
+    Text("Wi-Fi ${RustCore.formatUsage(r.wifi,bits)}   Mobile ${RustCore.formatUsage(r.mobile,bits)}",
+     style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}}}
 @Composable fun ToolsCard(prefs:Prefs,bits:Boolean){
  val ctx=LocalContext.current
  var output by remember{mutableStateOf("")}
