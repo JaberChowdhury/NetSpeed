@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.toArgb
 
 class MainActivity:ComponentActivity(){
  override fun onCreate(b:Bundle?){super.onCreate(b)
@@ -33,15 +35,17 @@ class MainActivity:ComponentActivity(){
   setContent{App()}}
 }
 @Composable fun App(){
- val ctx=LocalContext.current;val dark=isSystemInDarkTheme()
+ val ctx=LocalContext.current;val systemDark=isSystemInDarkTheme()
+ var mode by remember{mutableStateOf(Prefs(ctx).themeMode)}
+ val dark=when(mode){"LIGHT"->false;"DARK"->true;else->systemDark}
  var seed by remember{mutableLongStateOf(Prefs(ctx).seed)}
  val scheme=if(seed!=0L)SeedColor.scheme(Color(seed),dark)
   else if(Build.VERSION.SDK_INT>=31){
    if(dark)dynamicDarkColorScheme(ctx)else dynamicLightColorScheme(ctx)}
   else if(dark)darkColorScheme()else lightColorScheme()
- MaterialTheme(colorScheme=scheme){SettingsScreen{seed=it}}}
+ MaterialTheme(colorScheme=scheme){SettingsScreen({seed=it},mode){mode=it}}}
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun SettingsScreen(onSeed:(Long)->Unit){
+@Composable fun SettingsScreen(onSeed:(Long)->Unit,mode:String,onMode:(String)->Unit){
  val ctx=LocalContext.current;val prefs=remember{Prefs(ctx)}
  var enabled by remember{mutableStateOf(prefs.enabled)}
  var icon by remember{mutableStateOf(prefs.iconSpeed)}
@@ -68,6 +72,7 @@ class MainActivity:ComponentActivity(){
    item{ChoiceCard("Notification format",format,
      listOf(NotifFormat.STACKED to "Stacked\n3.20\nkB/s",
       NotifFormat.INLINE to "Inline\n3.20 kB/s")){format=it;prefs.format=it;sync()}}
+   item{FontCard(prefs){sync()}}
    item{ChoiceCard("Speed units",bits,
      listOf(false to "Bytes per second",true to "Bits per second")){
       bits=it;prefs.bits=it;sync()}}
@@ -84,7 +89,7 @@ class MainActivity:ComponentActivity(){
    item{Section("Usage History")}
    item{HistoryCard(bits)}
    item{Section("Theme Color")}
-   item{SeedCard(prefs){onSeed(it)}}
+   item{SeedCard(prefs,mode,onMode){onSeed(it)}}
    item{Section("Tools")}
    item{ToolsCard(prefs,bits)}
    item{Section("General Options")}
@@ -116,6 +121,30 @@ class MainActivity:ComponentActivity(){
     RadioButton(v==value,{onPick(v)})
     Spacer(Modifier.width(8.dp));Text(label)}}}}}
 
+@Composable fun FontCard(prefs:Prefs,onDone:()->Unit){
+ var scale by remember{mutableFloatStateOf(prefs.notifFont)}
+ Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){Column(Modifier.padding(16.dp)){
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+   verticalAlignment=Alignment.CenterVertically){
+   Text("Notification font size",style=MaterialTheme.typography.titleMedium)
+   Text("${(scale*100).toInt()}%",style=MaterialTheme.typography.labelLarge,
+    color=MaterialTheme.colorScheme.primary)}
+  Spacer(Modifier.height(8.dp))
+  // live preview at the chosen size (status-bar stacked + shade line)
+  Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+    .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp),
+   horizontalAlignment=Alignment.CenterHorizontally){
+   Text("3.20",fontSize=(22*scale).sp,lineHeight=(24*scale).sp,
+    style=MaterialTheme.typography.titleLarge)
+   Text("kB/s",fontSize=(15*scale).sp,lineHeight=(17*scale).sp,
+    style=MaterialTheme.typography.bodyLarge)
+   Text("↓ 3.20 kB/s   ↑ 1.10 kB/s",fontSize=(13*scale).sp,
+    color=MaterialTheme.colorScheme.onSurfaceVariant)}
+  Slider(scale,{scale=it;prefs.notifFont=it},valueRange=0.8f..2.0f,steps=11,
+   onValueChangeFinished=onDone)
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+   Text("80%",style=MaterialTheme.typography.labelSmall)
+   Text("200%",style=MaterialTheme.typography.labelSmall)}}}}
 @Composable fun HistoryCard(bits:Boolean){
  val ctx=LocalContext.current;val rows=remember{History.read(ctx)}
  val nowH=System.currentTimeMillis()/3600000
@@ -139,7 +168,8 @@ class MainActivity:ComponentActivity(){
   if(rows.isEmpty())Text("History builds up while the indicator runs.",
    style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
  }}}
-@Composable fun SeedCard(prefs:Prefs,onSeed:(Long)->Unit){
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun SeedCard(prefs:Prefs,mode:String,onMode:(String)->Unit,onSeed:(Long)->Unit){
  var seed by remember{mutableLongStateOf(prefs.seed)}
  var hue by remember{mutableFloatStateOf(262f)}
  Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){Column(Modifier.padding(16.dp)){
@@ -148,20 +178,26 @@ class MainActivity:ComponentActivity(){
    style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   Spacer(Modifier.height(12.dp))
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   listOf("SYSTEM" to "System","LIGHT" to "Light","DARK" to "Dark").forEach{(m,label)->
+    FilterChip(selected=mode==m,onClick={prefs.themeMode=m;onMode(m)},label={Text(label)})}}
+  Spacer(Modifier.height(12.dp))
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
    SeedColor.presets.take(5).forEach{c->
     Box(Modifier.size(40.dp).clip(CircleShape).background(c)
-     .border(if(seed==c.value.toLong())3.dp else 0.dp,
+     .border(if(seed==(c.toArgb().toLong() and 0xFFFFFFFFL))3.dp else 0.dp,
       MaterialTheme.colorScheme.onSurface,CircleShape)
-     .clickable{seed=c.value.toLong();prefs.seed=seed;onSeed(seed)})}}
+     .clickable{seed=c.toArgb().toLong() and 0xFFFFFFFFL;prefs.seed=seed;onSeed(seed)})}}
   Spacer(Modifier.height(8.dp))
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
    SeedColor.presets.drop(5).forEach{c->
     Box(Modifier.size(40.dp).clip(CircleShape).background(c)
-     .clickable{seed=c.value.toLong();prefs.seed=seed;onSeed(seed)})}
+     .border(if(seed==(c.toArgb().toLong() and 0xFFFFFFFFL))3.dp else 0.dp,
+      MaterialTheme.colorScheme.onSurface,CircleShape)
+     .clickable{seed=c.toArgb().toLong() and 0xFFFFFFFFL;prefs.seed=seed;onSeed(seed)})}
    AssistChip(onClick={seed=0;prefs.seed=0;onSeed(0)},label={Text("Wallpaper")})}
   Spacer(Modifier.height(8.dp))
   Text("Custom hue  ${hue.toInt()}°",style=MaterialTheme.typography.labelMedium)
-  Slider(hue,{hue=it;val c=Color.hsl(it,0.55f,0.45f);seed=c.value.toLong();prefs.seed=seed;onSeed(seed)},
+  Slider(hue,{hue=it;val c=Color.hsl(it,0.55f,0.45f);seed=c.toArgb().toLong() and 0xFFFFFFFFL;prefs.seed=seed;onSeed(seed)},
    valueRange=0f..360f)
  }}}
 

@@ -14,7 +14,13 @@ class Prefs(c:Context){
  var format get()=NotifFormat.valueOf(p.getString("format","STACKED")!!);set(v)=p.edit().putString("format",v.name).apply()
  var capGb get()=p.getFloat("capGb",0f);set(v)=p.edit().putFloat("capGb",v).apply()
  var capAlerted get()=p.getString("capAlerted","");set(v)=p.edit().putString("capAlerted",v).apply()
- var seed get()=p.getLong("seed",0);set(v)=p.edit().putLong("seed",v).apply()
+ // seed stored as unsigned ARGB. v0.1.0 stored Compose Color.value (packed,
+ // ARGB in high 32 bits) which reconstructed as transparent black -> migrate.
+ var seed get():Long{val r=p.getLong("seed",0)
+   return if(r<0||r>0xFFFFFFFFL)(r ushr 32) and 0xFFFFFFFFL else r}
+  set(v)=p.edit().putLong("seed",v and 0xFFFFFFFFL).apply()
+ var themeMode get()=p.getString("themeMode","SYSTEM")!!;set(v)=p.edit().putString("themeMode",v).apply()
+ var notifFont get()=p.getFloat("notifFont",1.35f);set(v)=p.edit().putFloat("notifFont",v).apply()
  var startBoot get()=p.getBoolean("boot",false);set(v)=p.edit().putBoolean("boot",v).apply()
  // daily baseline (TrafficStats is since-boot)
  fun daily(key:String,current:Long):Long{
