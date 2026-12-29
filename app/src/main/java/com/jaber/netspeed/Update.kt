@@ -168,7 +168,7 @@ fun compareVersions(a:String,b:String):Int{
     if(u.status!=UpdateStatus.DOWNLOADING)
      IconButton(onClick={u.dismissed=true},Modifier.size(32.dp)){
       Text("✕",style=MaterialTheme.typography.labelLarge,
-       color=MaterialTheme.colorScheme.onPrimaryContainer)}}}}}}
+       color=MaterialTheme.colorScheme.onPrimaryContainer)}}}}}
 
 // Manual option in settings: current version + check / download / install.
 @Composable fun UpdateCard(u:Updater){
@@ -198,4 +198,4 @@ fun compareVersions(a:String,b:String):Int{
    AnimatedVisibility(u.message.isNotEmpty()){
     Text(u.message,style=MaterialTheme.typography.bodySmall,
      color=if(u.status==UpdateStatus.ERROR)MaterialTheme.colorScheme.error
-      else MaterialTheme.colorScheme.onSurfaceVariant)}}}}}
+      else MaterialTheme.colorScheme.onSurfaceVariant)}}}}

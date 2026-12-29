@@ -66,8 +66,8 @@ class MainActivity:ComponentActivity(){
  if(showGrid){UsageGridScreen(bits){showGrid=false};return}
  fun sync(){SpeedService.sync(ctx)}
  Scaffold(floatingActionButton={UpdatePill(updater)},
-  topBar={LargeTopAppBar(title={Text("NetSpeed Indicator")},
-   colors=TopAppBarDefaults.largeTopAppBarColors(
+  topBar={TopAppBar(title={Text("NetSpeed Indicator")},
+   colors=TopAppBarDefaults.topAppBarColors(
     containerColor=MaterialTheme.colorScheme.surfaceContainer))}){pad->
   LazyColumn(Modifier.padding(pad).fillMaxSize(),
    contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -297,10 +297,10 @@ class MainActivity:ComponentActivity(){
   rows=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
    if(Tools.hasUsageAccess(ctx))Tools.dailyUsage(ctx,days).reversed() else emptyList()}
   access=Tools.hasUsageAccess(ctx);selected=rows.lastOrNull();loading=false}
- Scaffold(topBar={LargeTopAppBar(title={Text("Usage — last $days days")},
+ Scaffold(topBar={TopAppBar(title={Text("Usage — last $days days")},
    navigationIcon={IconButton(onClick=onBack){Text("‹",
     style=MaterialTheme.typography.headlineLarge)}},
-   colors=TopAppBarDefaults.largeTopAppBarColors(
+   colors=TopAppBarDefaults.topAppBarColors(
     containerColor=MaterialTheme.colorScheme.surfaceContainer))}){pad->
   Column(Modifier.padding(pad).fillMaxSize().padding(horizontal=16.dp)){
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
