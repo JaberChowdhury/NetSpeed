@@ -32,6 +32,8 @@ jobs:
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell pm grant com.jaber.netspeed android.permission.POST_NOTIFICATIONS || true
+            adb shell appops set com.jaber.netspeed POST_NOTIFICATION allow || true
+            adb shell dumpsys package com.jaber.netspeed | grep -A2 POST_NOTIFICATIONS || true
             # stacked format at default 135% font: verify both lines legible
             adb shell "run-as com.jaber.netspeed sh -c 'mkdir -p shared_prefs && echo PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiIHN0YW5kYWxvbmU9InllcyIgPz48bWFwPjxzdHJpbmcgbmFtZT0iZm9ybWF0Ij5TVEFDS0VEPC9zdHJpbmc+PGZsb2F0IG5hbWU9Im5vdGlmRm9udCIgdmFsdWU9IjEuMzUiIC8+PHN0cmluZyBuYW1lPSJwb3NpdGlvbiI+Tk9STUFMPC9zdHJpbmc+PC9tYXA+ | base64 -d > shared_prefs/netspeed.xml'"
             adb shell am start -n com.jaber.netspeed/.MainActivity
