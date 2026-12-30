@@ -31,6 +31,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.net.TrafficStats
+import android.os.SystemClock
+import kotlinx.coroutines.delay
 
 class MainActivity:ComponentActivity(){
  override fun onCreate(b:Bundle?){super.onCreate(b)
@@ -47,9 +53,9 @@ class MainActivity:ComponentActivity(){
   else if(Build.VERSION.SDK_INT>=31){
    if(dark)dynamicDarkColorScheme(ctx)else dynamicLightColorScheme(ctx)}
   else if(dark)darkColorScheme()else lightColorScheme()
- MaterialTheme(colorScheme=scheme){SettingsScreen({seed=it},mode){mode=it}}}
+ MaterialTheme(colorScheme=scheme){MainScreen({seed=it},mode){mode=it}}}
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun SettingsScreen(onSeed:(Long)->Unit,mode:String,onMode:(String)->Unit){
+@Composable fun MainScreen(onSeed:(Long)->Unit,mode:String,onMode:(String)->Unit){
  val ctx=LocalContext.current;val prefs=remember{Prefs(ctx)}
  var enabled by remember{mutableStateOf(prefs.enabled)}
  var icon by remember{mutableStateOf(prefs.iconSpeed)}
@@ -65,15 +71,44 @@ class MainActivity:ComponentActivity(){
  val updater=rememberUpdater()
  if(showGrid){UsageGridScreen(bits){showGrid=false};return}
  fun sync(){SpeedService.sync(ctx)}
+ var tab by rememberSaveable{mutableIntStateOf(0)}
  Scaffold(floatingActionButton={UpdatePill(updater)},
-  topBar={TopAppBar(title={Text("NetSpeed Indicator")},
+  topBar={TopAppBar(title={Text(listOf("NetPulse","Usage","Settings")[tab])},
    colors=TopAppBarDefaults.topAppBarColors(
-    containerColor=MaterialTheme.colorScheme.surfaceContainer))}){pad->
+    containerColor=MaterialTheme.colorScheme.surfaceContainer))},
+  bottomBar={NavigationBar{
+   listOf(Triple("Home",NavIcons.Home,0),Triple("Usage",NavIcons.Chart,1),
+    Triple("Settings",NavIcons.Sliders,2)).forEach{(label,icon,i)->
+    NavigationBarItem(selected=tab==i,onClick={tab=i},
+     icon={Icon(icon,label)},label={Text(label)})}}}){pad->
+  AnimatedContent(tab,transitionSpec={
+    (fadeIn(spring(stiffness=Spring.StiffnessMedium))+
+     slideInHorizontally{it/6}) togetherWith fadeOut()},
+   label="tab"){t->
   LazyColumn(Modifier.padding(pad).fillMaxSize(),
    contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+   when(t){
+   0->{
+   item{LiveSpeedCard(bits)}
    item{Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){
      SwitchRow("Enable indicator","Show NetSpeed indicator in the status bar",enabled){
       enabled=it;prefs.enabled=it;sync()}}}
+   item{HistoryCard(bits)}
+   }
+   1->{
+   item{Section("Usage History")}
+   item{HistoryCard(bits)}
+   item{Section("Daily Usage")}
+   item{DailyUsageCard(bits)}
+   item{Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){
+     ListItem(headlineContent={Text("Usage grid")},
+      supportingContent={Text("Big day-by-day grid — last 30 days and more")},
+      trailingContent={Text("›",style=MaterialTheme.typography.headlineMedium)},
+      modifier=Modifier.fillMaxWidth().selectable(false){showGrid=true})}}
+   item{Section("Tools")}
+   item{ToolsCard(prefs,bits)}
+   }
+   else->{
    item{Section("Notification Settings")}
    item{ChoiceCard("Speed to show in indicator icon",icon,
      listOf(IconSpeed.TOTAL to "Total speed",IconSpeed.DOWN to "Download speed",
@@ -101,19 +136,8 @@ class MainActivity:ComponentActivity(){
       dailyData=it;prefs.dailyData=it;sync()}
      SwitchRow("Daily Wi-Fi usage","Show daily Wi-Fi usage in notification",dailyWifi){
       dailyWifi=it;prefs.dailyWifi=it;sync()}}}}
-   item{Section("Usage History")}
-   item{HistoryCard(bits)}
-   item{Section("Daily Usage")}
-   item{DailyUsageCard(bits)}
-   item{Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){
-     ListItem(headlineContent={Text("Usage grid")},
-      supportingContent={Text("Big day-by-day grid — last 30 days and more")},
-      trailingContent={Text("›",style=MaterialTheme.typography.headlineMedium)},
-      modifier=Modifier.fillMaxWidth().selectable(false){showGrid=true})}}
    item{Section("Theme Color")}
    item{SeedCard(prefs,mode,onMode){onSeed(it)}}
-   item{Section("Tools")}
-   item{ToolsCard(prefs,bits)}
    item{Section("Updates")}
    item{UpdateCard(updater)}
    item{Section("General Options")}
@@ -126,7 +150,54 @@ class MainActivity:ComponentActivity(){
       modifier=Modifier.fillMaxWidth().selectable(false){ctx.startActivity(Intent(
        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
        Uri.parse("package:${ctx.packageName}")))} )}}}}
-  }}
+   }
+   }
+  }}}}
+object NavIcons{
+ private fun icon(block:ImageVector.Builder.()->Unit)=
+  ImageVector.Builder("i",24.dp,24.dp,24f,24f).apply(block).build()
+ val Home=icon{path(fill=androidx.compose.ui.graphics.SolidColor(Color.Black)){
+  moveTo(12f,3f);lineTo(21f,11f);lineTo(19f,11f);lineTo(19f,21f);lineTo(14f,21f)
+  lineTo(14f,15f);lineTo(10f,15f);lineTo(10f,21f);lineTo(5f,21f);lineTo(5f,11f)
+  lineTo(3f,11f);close()}}
+ val Chart=icon{path(fill=androidx.compose.ui.graphics.SolidColor(Color.Black)){
+  moveTo(4f,20f);lineTo(4f,12f);lineTo(8f,12f);lineTo(8f,20f);close()
+  moveTo(10f,20f);lineTo(10f,5f);lineTo(14f,5f);lineTo(14f,20f);close()
+  moveTo(16f,20f);lineTo(16f,9f);lineTo(20f,9f);lineTo(20f,20f);close()}}
+ val Sliders=icon{path(fill=androidx.compose.ui.graphics.SolidColor(Color.Black)){
+  moveTo(3f,6f);lineTo(14f,6f);lineTo(14f,8f);lineTo(3f,8f);close()
+  moveTo(18f,6f);lineTo(21f,6f);lineTo(21f,8f);lineTo(18f,8f);close()
+  moveTo(3f,11f);lineTo(7f,11f);lineTo(7f,13f);lineTo(3f,13f);close()
+  moveTo(11f,11f);lineTo(21f,11f);lineTo(21f,13f);lineTo(11f,13f);close()
+  moveTo(3f,16f);lineTo(15f,16f);lineTo(15f,18f);lineTo(3f,18f);close()
+  moveTo(19f,16f);lineTo(21f,16f);lineTo(21f,18f);lineTo(19f,18f);close()}}}
+@Composable fun LiveSpeedCard(bits:Boolean){
+ var down by remember{mutableLongStateOf(0L)}
+ var up by remember{mutableLongStateOf(0L)}
+ LaunchedEffect(Unit){
+  var pRx=TrafficStats.getTotalRxBytes();var pTx=TrafficStats.getTotalTxBytes()
+  var pT=SystemClock.elapsedRealtime()
+  while(true){delay(1000)
+   val rx=TrafficStats.getTotalRxBytes();val tx=TrafficStats.getTotalTxBytes()
+   val now=SystemClock.elapsedRealtime();val ms=maxOf(now-pT,1)
+   down=RustCore.speedBps(pRx,rx,ms);up=RustCore.speedBps(pTx,tx,ms)
+   pRx=rx;pTx=tx;pT=now}}
+ Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge,
+  colors=CardDefaults.cardColors(
+   containerColor=MaterialTheme.colorScheme.primaryContainer)){
+  Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+   Text("Current speed",style=MaterialTheme.typography.labelLarge,
+    color=MaterialTheme.colorScheme.onPrimaryContainer)
+   AnimatedContent(RustCore.formatSpeed(down+up,bits,false),label="speed"){
+    Text(it,style=MaterialTheme.typography.displayMedium,
+     color=MaterialTheme.colorScheme.onPrimaryContainer)}
+   Text("↓ ${RustCore.formatSpeed(down,bits,false)}    ↑ ${RustCore.formatSpeed(up,bits,false)}",
+    style=MaterialTheme.typography.titleMedium,
+    color=MaterialTheme.colorScheme.onPrimaryContainer)
+   Text("Session  ↓ ${RustCore.formatUsage(Session.down,bits)}  ↑ ${RustCore.formatUsage(Session.up,bits)}" +
+    "  ·  peak ${RustCore.formatSpeed(Session.peak,bits,false)}",
+    style=MaterialTheme.typography.bodySmall,
+    color=MaterialTheme.colorScheme.onPrimaryContainer)}}}}
 @Composable fun Section(t:String){Text(t,style=MaterialTheme.typography.titleSmall,
  color=MaterialTheme.colorScheme.primary,modifier=Modifier.padding(start=8.dp,top=8.dp))}
 @Composable fun SwitchRow(title:String,sub:String,value:Boolean,onChange:(Boolean)->Unit){
