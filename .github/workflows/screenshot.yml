@@ -48,7 +48,7 @@ jobs:
           from PIL import Image
           im=Image.open('screenshot.png'); w,h=im.size
           bar=im.crop((0,0,w,int(h*0.06)))
-          bar.resize((w*2,bar.height*6),Image.NEAREST).save('statusbar.png')
+          bar.resize((w*3,bar.height*3),Image.NEAREST).save('statusbar.png')
           print(im.size)"
       - uses: actions/upload-artifact@v4
         with:

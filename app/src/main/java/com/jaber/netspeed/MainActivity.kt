@@ -42,6 +42,7 @@ class MainActivity:ComponentActivity(){
  override fun onCreate(b:Bundle?){super.onCreate(b)
   if(Build.VERSION.SDK_INT>=33)registerForActivityResult(
    ActivityResultContracts.RequestPermission()){}.launch(Manifest.permission.POST_NOTIFICATIONS)
+  SpeedService.sync(this)
   setContent{App()}}
 }
 @Composable fun App(){
