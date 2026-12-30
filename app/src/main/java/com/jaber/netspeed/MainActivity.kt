@@ -197,7 +197,7 @@ object NavIcons{
    Text("Session  ↓ ${RustCore.formatUsage(Session.down,bits)}  ↑ ${RustCore.formatUsage(Session.up,bits)}" +
     "  ·  peak ${RustCore.formatSpeed(Session.peak,bits,false)}",
     style=MaterialTheme.typography.bodySmall,
-    color=MaterialTheme.colorScheme.onPrimaryContainer)}}}}
+    color=MaterialTheme.colorScheme.onPrimaryContainer)}}}
 @Composable fun Section(t:String){Text(t,style=MaterialTheme.typography.titleSmall,
  color=MaterialTheme.colorScheme.primary,modifier=Modifier.padding(start=8.dp,top=8.dp))}
 @Composable fun SwitchRow(title:String,sub:String,value:Boolean,onChange:(Boolean)->Unit){
