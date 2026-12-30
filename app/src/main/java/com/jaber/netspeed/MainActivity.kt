@@ -149,7 +149,7 @@ class MainActivity:ComponentActivity(){
       supportingContent={Text("If the notification keeps disappearing, allow NetSpeed to run unrestricted")},
       modifier=Modifier.fillMaxWidth().selectable(false){ctx.startActivity(Intent(
        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-       Uri.parse("package:${ctx.packageName}")))} )}}}}
+       Uri.parse("package:${ctx.packageName}")))} )}}}
    }
    }
   }}}}
