@@ -97,8 +97,6 @@ class MainActivity:ComponentActivity(){
    item{HistoryCard(bits)}
    }
    1->{
-   item{Section("Usage History")}
-   item{HistoryCard(bits)}
    item{Section("Daily Usage")}
    item{UsageTableCard(bits)}
    item{Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){
