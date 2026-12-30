@@ -40,6 +40,8 @@ jobs:
             adb shell am start -n com.jaber.netspeed/.MainActivity
             adb shell ping -c 60 -i 0.2 -s 1400 8.8.8.8 > /dev/null 2>&1 &
             sleep 6
+            adb shell input keyevent HOME
+            sleep 3
             adb exec-out screencap -p > screenshot.png
             adb shell cmd statusbar expand-notifications
             sleep 2
