@@ -1,6 +1,6 @@
 plugins{id("com.android.application");id("org.jetbrains.kotlin.android");id("org.jetbrains.kotlin.plugin.compose")}
 android{namespace="com.jaber.netspeed";compileSdk=35
- defaultConfig{applicationId="com.jaber.netspeed";minSdk=26;targetSdk=35;versionCode=7;versionName="0.1.6"
+ defaultConfig{applicationId="com.jaber.netspeed";minSdk=26;targetSdk=35;versionCode=8;versionName="0.1.7"
   ndk{abiFilters+=((findProperty("emuAbi") as? String)?:"arm64-v8a")}}
  signingConfigs{create("release"){
    storeFile=file(System.getenv("KEYSTORE_PATH")?:"release.keystore")

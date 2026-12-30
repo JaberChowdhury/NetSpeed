@@ -17,10 +17,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -68,9 +64,7 @@ class MainActivity:ComponentActivity(){
  var dailyWifi by remember{mutableStateOf(prefs.dailyWifi)}
  var downUp by remember{mutableStateOf(prefs.downUp)}
  var boot by remember{mutableStateOf(prefs.startBoot)}
- var showGrid by remember{mutableStateOf(false)}
  val updater=rememberUpdater()
- if(showGrid){UsageGridScreen(bits){showGrid=false};return}
  fun sync(){SpeedService.sync(ctx)}
  var tab by rememberSaveable{mutableIntStateOf(0)}
  Scaffold(floatingActionButton={UpdatePill(updater)},
@@ -99,11 +93,6 @@ class MainActivity:ComponentActivity(){
    1->{
    item{Section("Daily Usage")}
    item{UsageTableCard(bits)}
-   item{Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){
-     ListItem(headlineContent={Text("Usage grid")},
-      supportingContent={Text("Big day-by-day grid — last 30 days and more")},
-      trailingContent={Text("›",style=MaterialTheme.typography.headlineMedium)},
-      modifier=Modifier.fillMaxWidth().selectable(false){showGrid=true})}}
    item{Section("Tools")}
    item{ToolsCard(prefs,bits)}
    }
@@ -425,75 +414,6 @@ object NavIcons{
        color=MaterialTheme.colorScheme.primary)}}
     if(shown.isEmpty())Text("No usage recorded yet.",
      style=MaterialTheme.typography.bodySmall)}}}}
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable fun UsageGridScreen(bits:Boolean,onBack:()->Unit){
- val ctx=LocalContext.current
- var days by remember{mutableIntStateOf(30)}
- var rows by remember{mutableStateOf<List<Tools.DayUsage>>(emptyList())}
- var selected by remember{mutableStateOf<Tools.DayUsage?>(null)}
- var access by remember{mutableStateOf(Tools.hasUsageAccess(ctx))}
- var loading by remember{mutableStateOf(true)}
- BackHandler{onBack()}
- LaunchedEffect(days){loading=true
-  rows=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-   if(Tools.hasUsageAccess(ctx))Tools.dailyUsage(ctx,days).reversed() else emptyList()}
-  access=Tools.hasUsageAccess(ctx);selected=rows.lastOrNull();loading=false}
- Scaffold(topBar={TopAppBar(title={Text("Usage — last $days days")},
-   navigationIcon={IconButton(onClick=onBack){Text("‹",
-    style=MaterialTheme.typography.headlineLarge)}},
-   colors=TopAppBarDefaults.topAppBarColors(
-    containerColor=MaterialTheme.colorScheme.surfaceContainer))}){pad->
-  Column(Modifier.padding(pad).fillMaxSize().padding(horizontal=16.dp)){
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    listOf(30,60,90).forEach{d->FilterChip(selected=days==d,
-     onClick={days=d},label={Text("$d days")})}}
-   Spacer(Modifier.height(12.dp))
-   if(!access){
-    Text("Needs usage access to read accurate system totals.")
-    Spacer(Modifier.height(8.dp))
-    Button(onClick={runCatching{ctx.startActivity(Intent(
-      Settings.ACTION_USAGE_ACCESS_SETTINGS,Uri.parse("package:${ctx.packageName}")))}
-      .onFailure{ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){
-     Text("Grant usage access")}}
-   else if(loading)Text("Loading…")
-   else{
-    val totW=rows.sumOf{it.wifi};val totM=rows.sumOf{it.mobile}
-    val maxDay=rows.maxByOrNull{it.wifi+it.mobile}
-    Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){
-     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-      Text("Total ${RustCore.formatUsage(totW+totM,bits)}",
-       style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary)
-      Text("Wi-Fi ${RustCore.formatUsage(totW,bits)}   Mobile ${RustCore.formatUsage(totM,bits)}")
-      Text("Daily average ${RustCore.formatUsage((totW+totM)/maxOf(days,1),bits)}" +
-       (maxDay?.let{"   Busiest ${it.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM"))} ${RustCore.formatUsage(it.wifi+it.mobile,bits)}"}?:""),
-       style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-      selected?.let{r->Text("${r.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy"))}: " +
-       "Wi-Fi ${RustCore.formatUsage(r.wifi,bits)} · Mobile ${RustCore.formatUsage(r.mobile,bits)} · " +
-       "Total ${RustCore.formatUsage(r.wifi+r.mobile,bits)}",
-       style=MaterialTheme.typography.bodyMedium)}}}
-    Spacer(Modifier.height(12.dp))
-    val maxV=(rows.maxOfOrNull{it.wifi+it.mobile}?:0).coerceAtLeast(1)
-    val today=java.time.LocalDate.now()
-    LazyVerticalGrid(columns=GridCells.Fixed(5),
-     horizontalArrangement=Arrangement.spacedBy(8.dp),
-     verticalArrangement=Arrangement.spacedBy(8.dp),
-     contentPadding=PaddingValues(bottom=16.dp)){
-     items(rows){r->
-      val frac=(r.wifi+r.mobile).toFloat()/maxV
-      val bg=MaterialTheme.colorScheme.primary.copy(alpha=0.08f+0.55f*frac)
-      Column(Modifier.aspectRatio(0.82f).clip(MaterialTheme.shapes.large).background(bg)
-        .border(if(r.date==today)2.dp else if(selected==r)2.dp else 0.dp,
-         if(r.date==today)MaterialTheme.colorScheme.primary
-         else MaterialTheme.colorScheme.onSurface,MaterialTheme.shapes.large)
-        .clickable{selected=r}.padding(6.dp),
-       verticalArrangement=Arrangement.SpaceBetween){
-       Text("${r.date.dayOfMonth}",style=MaterialTheme.typography.titleMedium)
-       Column{
-        Text(RustCore.formatUsage(r.wifi+r.mobile,bits),
-         style=MaterialTheme.typography.labelMedium,maxLines=1)
-        Text(r.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE")),
-         style=MaterialTheme.typography.labelSmall,
-         color=MaterialTheme.colorScheme.onSurfaceVariant)}}}}}}}}
 @Composable fun ToolsCard(prefs:Prefs,bits:Boolean){
  val ctx=LocalContext.current
  var output by remember{mutableStateOf("")}

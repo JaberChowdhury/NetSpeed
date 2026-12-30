@@ -63,29 +63,33 @@ class SpeedService:Service(){
      .setContentTitle("Data cap reached")
      .setContentText("Used ${RustCore.formatUsage(used,prefs.bits)} of $cap GB this month")
      .setAutoCancel(true).build())}}
- // Status-bar slot is square and fixed-size: the system scales the whole
- // bitmap into it, so text must fill the bitmap edge-to-edge. A single
- // inline line is width-capped long before it is tall enough, which made
- // the font slider a no-op. Draw each line stretched (non-uniform scale)
- // to fill its box; slider maps to fill fraction, 200% = full bleed.
+ // Status-bar slot is a fixed square (~24dp, same height as the clock):
+ // Android scales the whole bitmap into it, so a wider bitmap cannot widen
+ // the slot. The only lever is filling the square edge-to-edge with as few
+ // characters as possible. Slider maps to fill: default 135% is already
+ // near full-bleed, 80% leaves margin, 200% bleeds to the edges.
  private fun iconBitmap(text:String):IconCompat{
   val scale=prefs.notifFont.coerceIn(0.8f,2.0f)
-  val fill=0.70f+0.30f*(scale-0.8f)/1.2f
-  val bmp=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
+  val fill=if(scale<=1.35f)0.78f+0.19f*(scale-0.8f)/0.55f
+   else 0.97f+0.03f*(scale-1.35f)/0.65f
+  val size=144f
+  val bmp=Bitmap.createBitmap(144,144,Bitmap.Config.ARGB_8888)
   val cv=Canvas(bmp);val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE
    textAlign=Paint.Align.CENTER;textSize=100f
-   typeface=Typeface.create("sans-serif-condensed",Typeface.BOLD);letterSpacing=-0.04f}
+   typeface=Typeface.create("sans-serif-condensed",Typeface.BOLD)
+   style=Paint.Style.FILL_AND_STROKE;strokeWidth=3f}
   fun draw(t:String,top:Float,height:Float){
    val bounds=Rect();paint.getTextBounds(t,0,t.length,bounds)
-   val sx=96f*fill/maxOf(bounds.width(),1)
-   var sy=height*fill/maxOf(bounds.height(),1)
-   // cap distortion so glyphs stay letter-like
-   sy=sy.coerceIn(sx*0.55f,sx*2.6f)
-   cv.save();cv.translate(48f,top+height/2f);cv.scale(sx,sy)
-   cv.drawText(t,-bounds.exactCenterX(),-bounds.exactCenterY(),paint);cv.restore()}
+   // measureText = advance width; bounds.width() ignores side bearings and
+   // clipped the leading digit ("0.81" showed as ".81")
+   val sx=size*fill/maxOf(paint.measureText(t),1f)
+   val sy=height*fill/maxOf(bounds.height(),1)
+   cv.save();cv.translate(size/2f,top+height/2f);cv.scale(sx,sy)
+   cv.drawText(t,0f,-bounds.exactCenterY(),paint);cv.restore()}
   if(text.contains('\n')){val(value,unit)=text.split('\n')
-   draw(value,0f,56f);draw(unit,56f,40f)
-  }else draw(text.replace(" ",""),0f,96f)
+   // value dominant: top 62% of the slot, unit below it
+   draw(if(value.contains('.'))value.trimEnd('0').removeSuffix(".") else value,0f,89f);draw(unit,89f,55f)
+  }else draw(text.replace(" ",""),0f,size)
   return IconCompat.createWithBitmap(bmp)}
  private fun remote(title:String,body:String):RemoteViews{
   val scale=prefs.notifFont.coerceIn(0.8f,2.0f)
