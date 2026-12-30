@@ -80,7 +80,7 @@ class SpeedService:Service(){
    val sx=96f*fill/maxOf(bounds.width(),1)
    var sy=height*fill/maxOf(bounds.height(),1)
    // cap distortion so glyphs stay letter-like
-   sy=sy.coerceIn(sx*0.55f,sx*2.4f)
+   sy=sy.coerceIn(sx*0.55f,sx*1.7f)
    cv.save();cv.translate(48f,top+height/2f);cv.scale(sx,sy)
    cv.drawText(t,-bounds.exactCenterX(),-bounds.exactCenterY(),paint);cv.restore()}
   if(text.contains('\n')){val(value,unit)=text.split('\n')

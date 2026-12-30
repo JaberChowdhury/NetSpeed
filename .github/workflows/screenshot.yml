@@ -33,13 +33,14 @@ jobs:
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell pm grant com.jaber.netspeed android.permission.POST_NOTIFICATIONS || true
             # inline format at 200% font: worst case for status-bar legibility
-            printf '%s' '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><string name="format">INLINE</string><float name="notifFont" value="2.0" /><string name="position">NORMAL</string></map>' > netspeed.xml
-            adb push netspeed.xml /sdcard/netspeed.xml
-            adb shell "run-as com.jaber.netspeed sh -c 'mkdir -p shared_prefs && cp /sdcard/netspeed.xml shared_prefs/netspeed.xml'" || true
+            adb shell "run-as com.jaber.netspeed sh -c 'mkdir -p shared_prefs && echo PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiIHN0YW5kYWxvbmU9InllcyIgPz48bWFwPjxzdHJpbmcgbmFtZT0iZm9ybWF0Ij5JTkxJTkU8L3N0cmluZz48ZmxvYXQgbmFtZT0ibm90aWZGb250IiB2YWx1ZT0iMi4wIiAvPjxzdHJpbmcgbmFtZT0icG9zaXRpb24iPk5PUk1BTDwvc3RyaW5nPjwvbWFwPg== | base64 -d > shared_prefs/netspeed.xml'"
             adb shell am start -n com.jaber.netspeed/.MainActivity
-            adb shell ping -c 30 -s 1400 8.8.8.8 > /dev/null 2>&1 &
+            adb shell ping -c 60 -i 0.2 -s 1400 8.8.8.8 > /dev/null 2>&1 &
             sleep 6
             adb exec-out screencap -p > screenshot.png
+            adb shell input tap 160 610
+            sleep 3
+            adb exec-out screencap -p > usage.png
             adb shell dumpsys activity activities | grep -m1 topResumedActivity || true
             adb shell dumpsys notification --noredact | grep -iA6 netspeed | head -40 || true
             adb shell dumpsys activity services com.jaber.netspeed | head -20 || true
@@ -58,3 +59,4 @@ jobs:
           path: |
             screenshot.png
             statusbar.png
+            usage.png
