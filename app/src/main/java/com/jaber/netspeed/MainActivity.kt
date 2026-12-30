@@ -99,7 +99,7 @@ class MainActivity:ComponentActivity(){
    item{Section("Usage History")}
    item{HistoryCard(bits)}
    item{Section("Daily Usage")}
-   item{DailyUsageCard(bits)}
+   item{UsageTableCard(bits)}
    item{Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){
      ListItem(headlineContent={Text("Usage grid")},
       supportingContent={Text("Big day-by-day grid — last 30 days and more")},
@@ -355,6 +355,77 @@ object NavIcons{
      Box(Modifier.weight((1f-(r.wifi+r.mobile).toFloat()/maxV).coerceAtLeast(0.01f)))}
     Text("Wi-Fi ${RustCore.formatUsage(r.wifi,bits)}   Mobile ${RustCore.formatUsage(r.mobile,bits)}",
      style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}}}
+
+@Composable fun UsageTableCard(bits:Boolean){
+ val ctx=LocalContext.current
+ var access by remember{mutableStateOf(Tools.hasUsageAccess(ctx))}
+ var rows by remember{mutableStateOf<List<Tools.DayUsage>>(emptyList())}
+ var loading by remember{mutableStateOf(true)}
+ var range by remember{mutableIntStateOf(30)}
+ val scope=rememberCoroutineScope()
+ fun load(){loading=true;scope.launch(kotlinx.coroutines.Dispatchers.IO){
+  val r=if(Tools.hasUsageAccess(ctx))Tools.dailyUsage(ctx,30) else emptyList()
+  kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main){
+   rows=r;access=Tools.hasUsageAccess(ctx);loading=false}}}
+ LaunchedEffect(Unit){load()}
+ Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){
+  Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+    verticalAlignment=Alignment.CenterVertically){
+    Text("Data usage",style=MaterialTheme.typography.titleMedium)
+    TextButton(onClick={load()},enabled=!loading){Text("Refresh")}}
+   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    listOf(7,30).forEach{d->FilterChip(selected=range==d,onClick={range=d},
+     label={Text("Last $d days")})}}
+   if(loading){
+    val pulse=rememberInfiniteTransition(label="skeleton")
+    val alpha by pulse.animateFloat(0.35f,0.8f,infiniteRepeatable(
+     tween(700),RepeatMode.Reverse),label="alpha")
+    repeat(6){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     listOf(0.28f,0.22f,0.22f,0.22f).forEach{w->
+      Box(Modifier.weight(w).height(18.dp).clip(MaterialTheme.shapes.small)
+       .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha=alpha)))}}}}
+   else if(!access){
+    Text("Needs usage access to read accurate system totals.",
+     style=MaterialTheme.typography.bodySmall,
+     color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Button(onClick={runCatching{ctx.startActivity(Intent(
+      Settings.ACTION_USAGE_ACCESS_SETTINGS,Uri.parse("package:${ctx.packageName}")))}
+      .onFailure{ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){
+     Text("Grant usage access")}}
+   else{
+    val shown=rows.take(range)
+    val totW=shown.sumOf{it.wifi};val totM=shown.sumOf{it.mobile}
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     listOf("Wi-Fi" to totW,"Mobile" to totM,"Total" to totW+totM).forEach{(label,v)->
+      Column(Modifier.weight(1f).clip(MaterialTheme.shapes.large)
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp)){
+       Text(label,style=MaterialTheme.typography.labelMedium,
+        color=MaterialTheme.colorScheme.onSurfaceVariant)
+       Text(RustCore.formatUsage(v,bits),style=MaterialTheme.typography.titleMedium,
+        color=MaterialTheme.colorScheme.primary,maxLines=1)}}}
+    Row(Modifier.fillMaxWidth().padding(horizontal=8.dp)){
+     listOf("Date" to 0.30f,"Wi-Fi" to 0.23f,"Mobile" to 0.23f,"Total" to 0.24f)
+      .forEach{(label,w)->Text(label,Modifier.weight(w),
+       style=MaterialTheme.typography.labelMedium,
+       color=MaterialTheme.colorScheme.onSurfaceVariant)}}
+    HorizontalDivider()
+    shown.forEachIndexed{i,r->
+     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+       .background(if(i%2==0)MaterialTheme.colorScheme.surfaceContainerLow
+        else Color.Transparent).padding(horizontal=8.dp,vertical=7.dp),
+      verticalAlignment=Alignment.CenterVertically){
+      Text(r.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")),
+       Modifier.weight(0.30f),style=MaterialTheme.typography.bodyMedium,maxLines=1)
+      Text(RustCore.formatUsage(r.wifi,bits),Modifier.weight(0.23f),
+       style=MaterialTheme.typography.bodyMedium,maxLines=1)
+      Text(RustCore.formatUsage(r.mobile,bits),Modifier.weight(0.23f),
+       style=MaterialTheme.typography.bodyMedium,maxLines=1)
+      Text(RustCore.formatUsage(r.wifi+r.mobile,bits),Modifier.weight(0.24f),
+       style=MaterialTheme.typography.bodyMedium,maxLines=1,
+       color=MaterialTheme.colorScheme.primary)}}
+    if(shown.isEmpty())Text("No usage recorded yet.",
+     style=MaterialTheme.typography.bodySmall)}}}}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun UsageGridScreen(bits:Boolean,onBack:()->Unit){
  val ctx=LocalContext.current
