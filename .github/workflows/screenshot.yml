@@ -28,6 +28,7 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
+          profile: pixel_6
           disable-animations: true
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -44,7 +45,7 @@ jobs:
             sleep 2
             adb exec-out screencap -p > shade.png
             adb shell cmd statusbar collapse
-            adb shell input tap 160 610
+            adb shell input tap 540 2280
             sleep 3
             adb exec-out screencap -p > usage.png
             adb shell dumpsys activity activities | grep -m1 topResumedActivity || true
