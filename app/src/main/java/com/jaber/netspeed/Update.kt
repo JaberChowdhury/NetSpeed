@@ -16,7 +16,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.*
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -24,7 +23,6 @@ import java.net.URL
 // In-app updates, MindVault style: a compact pill appears when a newer GitHub
 // release exists (available -> download progress -> Install), never auto-installs.
 // Plus a manual "Check for updates" card. No extra dependencies: HttpURLConnection
-// + org.json, APK served from the repo's GitHub releases.
 data class Release(val tag:String,val version:String,val apkUrl:String,
  val apkName:String,val size:Long,val notes:String)
 
@@ -52,7 +50,7 @@ class Updater(private val ctx:Context,private val scope:CoroutineScope){
     r.onSuccess{rel->
      if(compareVersions(rel.version,currentVersion)>0){
       release=rel;dismissed=false
-      status=if(apkFile.exists()&&rel.size>0&&apkFile.length()==rel.size)
+      status=if(apkFile.exists()&&apkFile.length()>0&&(rel.size<=0||apkFile.length()==rel.size))
        UpdateStatus.READY else UpdateStatus.AVAILABLE
       message="Version ${rel.version} is available"
      }else{status=UpdateStatus.UPTODATE
@@ -62,7 +60,7 @@ class Updater(private val ctx:Context,private val scope:CoroutineScope){
        else ""}}}}
  fun download(){
   val rel=release?:return
-  if(apkFile.exists()&&rel.size>0&&apkFile.length()==rel.size){
+  if(apkFile.exists()&&apkFile.length()>0&&(rel.size<=0||apkFile.length()==rel.size)){
    status=UpdateStatus.READY;return}
   status=UpdateStatus.DOWNLOADING;progress=-1f
   scope.launch(Dispatchers.IO){
@@ -89,20 +87,27 @@ class Updater(private val ctx:Context,private val scope:CoroutineScope){
    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
     Intent.FLAG_ACTIVITY_NEW_TASK)})}
  private fun fetchLatest():Release{
-  val c=URL("https://api.github.com/repos/JaberChowdhury/NetSpeed/releases/latest")
-   .openConnection() as HttpURLConnection
-  c.connectTimeout=10_000;c.readTimeout=15_000
-  c.setRequestProperty("Accept","application/vnd.github+json")
-  c.setRequestProperty("User-Agent","NetPulse-Android")
-  val body=c.inputStream.bufferedReader().use{it.readText()}
-  val j=JSONObject(body);val tag=j.getString("tag_name")
-  val assets=j.getJSONArray("assets")
-  for(i in 0 until assets.length()){
-   val a=assets.getJSONObject(i);val name=a.getString("name")
-   if(name.endsWith(".apk"))return Release(tag,tag.removePrefix("v"),
-    a.getString("browser_download_url"),name,a.optLong("size",0),
-    j.optString("body",""))}
-  error("No APK in latest release")}
+  // No GitHub API: unauthenticated API is 60 req/hr per IP and carrier NAT
+  // shares one IP across many users -> 403 rate-limit looked like a network
+  // error. github.com/releases/latest 302-redirects to the latest tag.
+  var last:Exception?=null
+  repeat(2){attempt->
+   try{
+    val c=URL("https://github.com/JaberChowdhury/NetSpeed/releases/latest")
+     .openConnection() as HttpURLConnection
+    c.connectTimeout=10_000;c.readTimeout=15_000
+    c.instanceFollowRedirects=false
+    c.setRequestProperty("User-Agent","NetPulse-Android")
+    val loc=c.getHeaderField("Location");val code=c.responseCode
+    c.disconnect()
+    val tag=loc?.substringAfterLast("/tag/")?.takeIf{it.startsWith("v")}
+     ?:error("Unexpected response ($code)")
+    val name="NetSpeed-$tag.apk"
+    return Release(tag,tag.removePrefix("v"),
+     "https://github.com/JaberChowdhury/NetSpeed/releases/download/$tag/$name",
+     name,0,"")
+   }catch(e:Exception){last=e;if(attempt==0)Thread.sleep(800)}}
+  throw last?:error("Update check failed")}
  private fun downloadApk(rel:Release,onProgress:(Float)->Unit){
   val dir=File(ctx.cacheDir,"updates").apply{mkdirs()}
   val tmp=File(dir,rel.apkName+".part")
