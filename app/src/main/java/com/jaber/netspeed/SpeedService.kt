@@ -82,13 +82,20 @@ class SpeedService:Service(){
    val bounds=Rect();paint.getTextBounds(t,0,t.length,bounds)
    // measureText = advance width; bounds.width() ignores side bearings and
    // clipped the leading digit ("0.81" showed as ".81")
-   val sx=size*fill/maxOf(paint.measureText(t),1f)
-   val sy=height*fill/maxOf(bounds.height(),1)
+   var sx=size*fill/maxOf(paint.measureText(t),1f)
+   var sy=height*fill/maxOf(bounds.height(),1)
+   // Cap anisotropy: stretching each axis independently squashed the unit
+   // line into thin wide glyphs (stacked view only half worked). Allow at
+   // most 25% stretch either way; the rest is honest fit.
+   if(sx>sy*1.25f)sx=sy*1.25f
+   if(sy>sx*1.25f)sy=sx*1.25f
    cv.save();cv.translate(size/2f,top+height/2f);cv.scale(sx,sy)
    cv.drawText(t,0f,-bounds.exactCenterY(),paint);cv.restore()}
   if(text.contains('\n')){val(value,unit)=text.split('\n')
-   // value dominant: top 62% of the slot, unit below it
-   draw(if(value.contains('.'))value.trimEnd('0').removeSuffix(".") else value,0f,89f);draw(unit,89f,55f)
+   // Equal halves like the original: value and unit same visual weight.
+   // 62/38 made the unit unreadably small next to the clock.
+   draw(if(value.contains('.'))value.trimEnd('0').removeSuffix(".") else value,0f,size/2f)
+   draw(unit,size/2f,size/2f)
   }else draw(text.replace(" ",""),0f,size)
   return IconCompat.createWithBitmap(bmp)}
  private fun remote(title:String,body:String):RemoteViews{

@@ -219,7 +219,7 @@ object NavIcons{
    horizontalAlignment=Alignment.CenterHorizontally){
    Text("3.20",fontSize=(22*scale).sp,lineHeight=(24*scale).sp,
     style=MaterialTheme.typography.titleLarge)
-   Text("kB/s",fontSize=(15*scale).sp,lineHeight=(17*scale).sp,
+   Text("kB/s",fontSize=(22*scale).sp,lineHeight=(24*scale).sp,
     style=MaterialTheme.typography.bodyLarge)
    Text("↓ 3.20 kB/s   ↑ 1.10 kB/s",fontSize=(13*scale).sp,
     color=MaterialTheme.colorScheme.onSurfaceVariant)}

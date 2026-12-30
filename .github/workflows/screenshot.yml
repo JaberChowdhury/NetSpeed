@@ -32,8 +32,8 @@ jobs:
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell pm grant com.jaber.netspeed android.permission.POST_NOTIFICATIONS || true
-            # inline format at 200% font: worst case for status-bar legibility
-            adb shell "run-as com.jaber.netspeed sh -c 'mkdir -p shared_prefs && echo PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiIHN0YW5kYWxvbmU9InllcyIgPz48bWFwPjxzdHJpbmcgbmFtZT0iZm9ybWF0Ij5JTkxJTkU8L3N0cmluZz48ZmxvYXQgbmFtZT0ibm90aWZGb250IiB2YWx1ZT0iMi4wIiAvPjxzdHJpbmcgbmFtZT0icG9zaXRpb24iPk5PUk1BTDwvc3RyaW5nPjwvbWFwPg== | base64 -d > shared_prefs/netspeed.xml'"
+            # stacked format at default 135% font: verify both lines legible
+            adb shell "run-as com.jaber.netspeed sh -c 'mkdir -p shared_prefs && echo PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiIHN0YW5kYWxvbmU9InllcyIgPz48bWFwPjxzdHJpbmcgbmFtZT0iZm9ybWF0Ij5TVEFDS0VEPC9zdHJpbmc+PGZsb2F0IG5hbWU9Im5vdGlmRm9udCIgdmFsdWU9IjEuMzUiIC8+PHN0cmluZyBuYW1lPSJwb3NpdGlvbiI+Tk9STUFMPC9zdHJpbmc+PC9tYXA+ | base64 -d > shared_prefs/netspeed.xml'"
             adb shell am start -n com.jaber.netspeed/.MainActivity
             adb shell ping -c 60 -i 0.2 -s 1400 8.8.8.8 > /dev/null 2>&1 &
             sleep 6
@@ -56,6 +56,8 @@ jobs:
           im=Image.open('screenshot.png'); w,h=im.size
           bar=im.crop((0,0,w,int(h*0.06)))
           bar.resize((w*3,bar.height*3),Image.NEAREST).save('statusbar.png')
+          zoom=im.crop((0,0,int(w*0.45),int(h*0.06)))
+          zoom.resize((zoom.width*6,zoom.height*6),Image.NEAREST).save('statusbar-zoom.png')
           print(im.size)"
       - uses: actions/upload-artifact@v4
         with:
@@ -63,5 +65,6 @@ jobs:
           path: |
             screenshot.png
             statusbar.png
+            statusbar-zoom.png
             usage.png
             shade.png
