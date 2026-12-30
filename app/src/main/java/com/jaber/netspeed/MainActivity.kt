@@ -176,9 +176,9 @@ object NavIcons{
   Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
    Text("Current speed",style=MaterialTheme.typography.labelLarge,
     color=MaterialTheme.colorScheme.onPrimaryContainer)
-   AnimatedContent(RustCore.formatSpeed(down+up,bits,false),label="speed"){
-    Text(it,style=MaterialTheme.typography.displayMedium,
-     color=MaterialTheme.colorScheme.onPrimaryContainer)}
+   Text(RustCore.formatSpeed(down+up,bits,false),
+    style=MaterialTheme.typography.displayMedium,
+    color=MaterialTheme.colorScheme.onPrimaryContainer)
    Text("↓ ${RustCore.formatSpeed(down,bits,false)}    ↑ ${RustCore.formatSpeed(up,bits,false)}",
     style=MaterialTheme.typography.titleMedium,
     color=MaterialTheme.colorScheme.onPrimaryContainer)
@@ -235,16 +235,40 @@ object NavIcons{
  val today=rows.filter{it.hour>nowH-24}.sumOf{it.mobile+it.wifi}
  val week=rows.filter{it.hour>nowH-24*7}.sumOf{it.mobile+it.wifi}
  val primary=MaterialTheme.colorScheme.primary
+ val grid=MaterialTheme.colorScheme.outlineVariant
+ val label=MaterialTheme.typography.labelSmall
+ val labelColor=MaterialTheme.colorScheme.onSurfaceVariant
  Card(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.extraLarge){Column(Modifier.padding(16.dp)){
   Text("Last 24 hours",style=MaterialTheme.typography.titleMedium)
   val maxV=(last24.maxOrNull()?:0).coerceAtLeast(1)
-  val anim by animateFloatAsState(1f,spring(stiffness=Spring.StiffnessLow),label="chart")
-  Canvas(Modifier.fillMaxWidth().height(96.dp).padding(top=12.dp)){
-   val bw=size.width/24
-   last24.forEachIndexed{i,v->val h=(v.toFloat()/maxV)*size.height*anim
-    drawRoundRect(primary,topLeft=Offset(i*bw+2,size.height-h),
-     size=androidx.compose.ui.geometry.Size(bw-4,h.coerceAtLeast(2f)),
-     cornerRadius=androidx.compose.ui.geometry.CornerRadius(4f,4f))}}
+  Spacer(Modifier.height(12.dp))
+  Row(Modifier.fillMaxWidth()){
+   // y axis: average speed that hour (bytes/hour -> bytes/sec)
+   Column(Modifier.width(64.dp).height(96.dp),
+    verticalArrangement=Arrangement.SpaceBetween,horizontalAlignment=Alignment.End){
+    Text(RustCore.formatSpeed(maxV/3600,bits,false),style=label,color=labelColor,maxLines=1)
+    Text(RustCore.formatSpeed(maxV/7200,bits,false),style=label,color=labelColor,maxLines=1)
+    Text("0",style=label,color=labelColor)}
+   Spacer(Modifier.width(8.dp))
+   Canvas(Modifier.weight(1f).height(96.dp)){
+    // gridlines at 0 / 50% / 100% + y axis line, no animation
+    listOf(0f,0.5f,1f).forEach{f->
+     drawLine(grid,Offset(0f,size.height*f),Offset(size.width,size.height*f),1f)}
+    drawLine(grid,Offset(0f,0f),Offset(0f,size.height),1.5f)
+    val bw=size.width/24
+    last24.forEachIndexed{i,v->val h=(v.toFloat()/maxV)*size.height
+     drawRoundRect(primary,topLeft=Offset(i*bw+2,size.height-h),
+      size=androidx.compose.ui.geometry.Size(bw-4,h.coerceAtLeast(2f)),
+      cornerRadius=androidx.compose.ui.geometry.CornerRadius(4f,4f))}}}
+  // x axis: clock hour labels
+  Row(Modifier.fillMaxWidth().padding(start=72.dp,top=4.dp),
+   horizontalArrangement=Arrangement.SpaceBetween){
+   listOf(0,6,12,18,23).forEach{h->
+    val t=java.time.Instant.ofEpochSecond((nowH-23+h)*3600)
+     .atZone(java.time.ZoneId.systemDefault())
+    Text(if(h==23)"now" else t.format(
+     java.time.format.DateTimeFormatter.ofPattern("HH:00")),
+     style=label,color=labelColor)}}
   Spacer(Modifier.height(8.dp))
   Text("24h  ${RustCore.formatUsage(today,bits)}    7 days  ${RustCore.formatUsage(week,bits)}",
    style=MaterialTheme.typography.bodyMedium)
