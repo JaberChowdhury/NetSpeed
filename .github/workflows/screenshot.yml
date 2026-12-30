@@ -32,9 +32,25 @@ jobs:
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell pm grant com.jaber.netspeed android.permission.POST_NOTIFICATIONS || true
+            # inline format at 200% font: worst case for status-bar legibility
+            printf '%s' '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><string name="format">INLINE</string><float name="notifFont" value="2.0" /></map>' > netspeed.xml
+            adb push netspeed.xml /sdcard/netspeed.xml
+            adb shell "run-as com.jaber.netspeed sh -c 'mkdir -p shared_prefs && cp /sdcard/netspeed.xml shared_prefs/netspeed.xml'" || true
             adb shell am start -n com.jaber.netspeed/.MainActivity
+            adb shell ping -c 30 -s 1400 8.8.8.8 > /dev/null 2>&1 &
             sleep 6
             adb exec-out screencap -p > screenshot.png
             adb shell dumpsys activity activities | grep -m1 topResumedActivity || true
+      - name: Crop status bar
+        run: |
+          pip install -q pillow
+          python3 -c "
+          from PIL import Image
+          im=Image.open('screenshot.png'); w,h=im.size
+          bar=im.crop((0,0,w,int(h*0.06)))
+          bar.resize((w*2,bar.height*6),Image.NEAREST).save('statusbar.png')
+          print(im.size)"
       - uses: actions/upload-artifact@v4
-        with: {name: screenshot, path: screenshot.png}
+        with: {name: screenshot, path: |
+          screenshot.png
+          statusbar.png}

@@ -63,18 +63,29 @@ class SpeedService:Service(){
      .setContentTitle("Data cap reached")
      .setContentText("Used ${RustCore.formatUsage(used,prefs.bits)} of $cap GB this month")
      .setAutoCancel(true).build())}}
+ // Status-bar slot is square and fixed-size: the system scales the whole
+ // bitmap into it, so text must fill the bitmap edge-to-edge. A single
+ // inline line is width-capped long before it is tall enough, which made
+ // the font slider a no-op. Draw each line stretched (non-uniform scale)
+ // to fill its box; slider maps to fill fraction, 200% = full bleed.
  private fun iconBitmap(text:String):IconCompat{
   val scale=prefs.notifFont.coerceIn(0.8f,2.0f)
-  val stacked=text.contains('\n');val bmp=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
+  val fill=0.70f+0.30f*(scale-0.8f)/1.2f
+  val bmp=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
   val cv=Canvas(bmp);val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE
-   textAlign=Paint.Align.CENTER
+   textAlign=Paint.Align.CENTER;textSize=100f
    typeface=Typeface.create("sans-serif-condensed",Typeface.BOLD);letterSpacing=-0.04f}
-  fun draw(t:String,desired:Float,baseline:Float){paint.textSize=desired
-   val w=paint.measureText(t);if(w>96f)paint.textSize=desired*96f/w
-   cv.drawText(t,48f,baseline,paint)}
-  if(stacked){val(value,unit)=text.split('\n')
-   draw(value,46f*scale,44f);draw(unit,36f*scale,88f)
-  }else draw(text,34f*scale,62f)
+  fun draw(t:String,top:Float,height:Float){
+   val bounds=Rect();paint.getTextBounds(t,0,t.length,bounds)
+   val sx=96f*fill/maxOf(bounds.width(),1)
+   var sy=height*fill/maxOf(bounds.height(),1)
+   // cap distortion so glyphs stay letter-like
+   sy=sy.coerceIn(sx*0.55f,sx*2.4f)
+   cv.save();cv.translate(48f,top+height/2f);cv.scale(sx,sy)
+   cv.drawText(t,-bounds.exactCenterX(),-bounds.exactCenterY(),paint);cv.restore()}
+  if(text.contains('\n')){val(value,unit)=text.split('\n')
+   draw(value,0f,56f);draw(unit,56f,40f)
+  }else draw(text.replace(" ",""),0f,96f)
   return IconCompat.createWithBitmap(bmp)}
  private fun remote(title:String,body:String):RemoteViews{
   val scale=prefs.notifFont.coerceIn(0.8f,2.0f)
